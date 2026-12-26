@@ -1,0 +1,30 @@
+<?php
+
+return [
+    'attributes' => [
+        'phone' => 'WhatsApp number',
+        'role' => 'role',
+        'password' => 'password',
+        'book_title' => 'title',
+        'book_author' => 'author',
+        'book_category' => 'category',
+        'book_condition' => 'condition',
+        'book_language' => 'book language',
+        'book_price' => 'price',
+        'book_stock' => 'stock',
+        'book_image' => 'cover image',
+        'book_description' => 'description',
+        'category_name' => 'category name',
+        'user_name' => 'name',
+        'user_email' => 'email',
+        'user_phone' => 'WhatsApp number',
+        'user_role' => 'role',
+        'user_password' => 'password',
+        'request_title' => 'title',
+        'request_author' => 'author',
+        'request_notes' => 'notes',
+        'request_status' => 'status',
+        'order_quantity' => 'quantity',
+        'order_address' => 'address',
+    ],
+];
