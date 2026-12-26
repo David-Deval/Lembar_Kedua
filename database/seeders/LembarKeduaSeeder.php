@@ -17,7 +17,6 @@ class LembarKeduaSeeder extends Seeder
      */
     public function run(): void
     {
-        // user
         $admin = UserModel::create([
             'name' => 'Admin Lembar Kedua',
             'email' => 'admin@lembarkedua.com',
@@ -50,7 +49,6 @@ class LembarKeduaSeeder extends Seeder
             'password' => Hash::make('password'),
         ]);
 
-        // category
         $catKuliah = CategoryModel::create(['name' => 'Buku Kuliah & IT']);
 
         $catFiksi = CategoryModel::create(['name' => 'Novel & Fiksi']);
@@ -59,7 +57,6 @@ class LembarKeduaSeeder extends Seeder
 
         $catBisnis = CategoryModel::create(['name' => 'Bisnis & Ekonomi']);
 
-        // book
         $book1 = BookModel::create([
             'user_id' => $penjual1->id,
             'category_id' => $catKuliah->id,
@@ -108,7 +105,6 @@ class LembarKeduaSeeder extends Seeder
             'description' => 'Terjemahan Bahasa Indonesia, kondisi terawat dan siap kirim atau COD area kampus.',
         ]);
 
-        // book request
         BookRequestModel::create([
             'user_id' => $pembeli->id,
             'title' => 'Designing Data-Intensive Applications',
@@ -117,7 +113,6 @@ class LembarKeduaSeeder extends Seeder
             'status' => 'open',
         ]);
 
-        // order
         OrderModel::create([
             'user_id' => $pembeli->id,
             'book_id' => $book1->id,
