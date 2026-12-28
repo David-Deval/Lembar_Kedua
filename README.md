@@ -29,51 +29,60 @@
 | **Backend** | PHP & **Laravel 12** (MVC, Eloquent ORM, Middleware) | Routing, validasi, autentikasi, pembatasan *role*, logika bisnis, transaksi DB |
 | **Database** | **MySQL** | Penyimpanan data pengguna, kategori, buku, pesanan, dan *request* |
 | **Frontend** | Blade Template, **Bootstrap 5**, JavaScript | Rendering halaman, komponen UI responsif, *filter*/AJAX & *preview* |
-| **Storage** | Laravel Public Storage | Penyimpanan dan penyajian file sampul buku |
+| **Seed Data** | Laravel Seeder (`LembarKeduaSeeder`) | Pengisian data awal/contoh ke database |
 
 ## 4. Peran Pengguna & Matriks Hak Akses
 
 | Peran | Kemampuan Utama |
 | :--- | :--- |
-| **Guest** | Menjelajahi katalog, mencari/memfilter buku, melihat detail buku, serta mengakses halaman *login* dan *register*. |
-| **Pembeli** | Membuat & mengelola *book request* miliknya, melakukan *checkout* dan membuat pesanan, memantau riwayat pesanan, serta membatalkan pesanan yang masih berstatus awal/menunggu (`pending`). |
-| **Penjual** | Mengelola katalog buku miliknya (tambah, ubah, hapus, unggah sampul), memantau pesanan masuk, menyetujui/memperbarui status pesanan. |
-| **Admin** | Mengelola seluruh data buku, kategori (`CategoryController`), dan akun pengguna (`UserController`). |
+| **Guest** | Menjelajahi katalog, mencari/memfilter buku, melihat detail buku, mengganti bahasa (`ID`/`EN`), serta mengakses halaman *login* dan *register*. |
+| **Pembeli** | Membuat, mengubah, menghapus, dan memperbarui status *book request* miliknya, melakukan *checkout* dan membuat pesanan, memantau riwayat pesanan, serta membatalkan pesanan yang masih berstatus `pending`. |
+| **Penjual** | Melihat papan *book request* (dan meneruskan judul ke form unggah buku), mengelola katalog buku miliknya (tambah, ubah, hapus, unggah sampul opsional), memantau pesanan masuk, serta memperbarui status pesanan (`confirmed`, `completed`, atau `cancelled`). |
+| **Admin** | Mengelola seluruh data buku (`BookController`), kategori (`CategoryController`), dan akun pengguna (`UserController`). Admin **tidak** mengakses route `/requests` dan `/orders`. |
 
 ## 5. Arsitektur & Modul Utama
 
 ### Controllers
 
-* **`AuthController`:** Registrasi akun (dengan pemilihan peran yang diizinkan), *login*, regenerasi *session*, dan *logout*.
+* **`AuthController`:** Registrasi akun (dengan pemilihan peran `pembeli` atau `penjual`), *login*, regenerasi *session*, dan *logout*. Route *login* dan *register* dilengkapi *rate limiting* (`throttle:6,1`).
 * **`BookController`:**
-  * *Publik:* Katalog (`index`) dengan pencarian, filter kategori/bahasa, paginasi, serta dukungan pembaruan *grid* (AJAX `_grid`); halaman detail buku (`show`).
-  * *Manajemen:* Alur CRUD (`manage`, `create`, `process`, `edit`, `update`, `delete`), validasi file gambar, dan pembersihan file sampul lama saat diperbarui/dihapus.
-* **`OrderController`:** Daftar pesanan (menyesuaikan konteks pembeli vs. penjual), halaman *checkout*, pembuatan pesanan, dan pengelolaan perubahan status transaksi.
-* **`BookRequestController`:** Papan permintaan buku komunitas (membuat, memperbarui, menghapus, dan menandai status pemenuhan) dengan pembatasan kepemilikan.
-* **`CategoryController`:** Pengelolaan kategori buku (CRUD) beserta perlindungan agar kategori yang masih dipakai tidak terhapus sembarangan.
-* **`UserController`:** Manajemen pengguna untuk admin (CRUD) dengan pengamanan dasar terhadap penghapusan akun aktif sendiri.
+  * *Publik:* Katalog (`index`) dengan pencarian, filter kategori/bahasa, paginasi (8 item/halaman), serta dukungan pembaruan *grid* via AJAX (`_grid`); halaman detail buku (`show`).
+  * *Manajemen:* Alur CRUD (`manage`, `create`, `process`, `edit`, `update`, `delete`), validasi file gambar (`jpg`, `jpeg`, `png`, `webp`, maks 2 MB, opsional), dan penghapusan file sampul lama saat diperbarui/dihapus.
+* **`OrderController`:** Daftar pesanan (menyesuaikan konteks pembeli vs. penjual), halaman *checkout*, pembuatan pesanan (`process`), dan perubahan status transaksi (`status`) menggunakan `DB::transaction` dan `lockForUpdate`.
+* **`BookRequestController`:** Papan permintaan buku komunitas (membuat, memperbarui termasuk status `open`/`fulfilled`, dan menghapus) dengan pembatasan kepemilikan (`user_id == auth()->id()`).
+* **`CategoryController`:** Pengelolaan kategori buku (CRUD) dengan perlindungan agar kategori yang masih memiliki buku tidak dapat dihapus.
+* **`UserController`:** Manajemen pengguna untuk admin (CRUD) dengan pengamanan agar admin tidak dapat menghapus akunnya sendiri.
+
+### Middleware
+
+* **`SetLocale`:** Membaca `session('locale')` dan menerapkan `App::setLocale()` pada setiap request *web*.
+* **`CheckRole`:** Memvalidasi peran pengguna yang sedang login terhadap parameter *role* route; mengembalikan `403` jika tidak diizinkan.
 
 ### Views & Komponen Antarmuka
 
-* **`layout/master.blade.php`:** Kerangka utama (navbar, area notifikasi/flash, konten utama `@yield`/`@section`, footer, serta *stack* script).
-* **Modul Katalog & Form Buku (`book/`):** Tampilan *grid* katalog, detail buku, serta form unggah/ubah data dan *preview* sampul.
-* **Modul Transaksi & Request:** Halaman *checkout*, daftar pesanan, dan papan *book request*.
-* **Modul Admin:** Halaman manajemen kategori dan pengguna.
+* **`layout/master.blade.php`:** Kerangka utama (navbar, area notifikasi/flash dengan *auto-dismiss*, konten utama `@yield`/`@section`, footer, serta *stack* script).
+* **Modul Katalog & Form Buku (`book/`):** Tampilan *grid* katalog (`_grid.blade.php`), detail buku, serta form unggah/ubah data dan *live preview* sampul.
+* **Modul Transaksi & Request:** Halaman *checkout* (dengan estimasi subtotal real-time), daftar pesanan (dilengkapi tautan WhatsApp otomatis), dan papan *book request*.
+* **Modul Admin:** Halaman manajemen kategori dan pengguna berbasis modal.
 
 ## 6. Gambaran Data & Relasi Inti
 
-* **`users`:** Identitas akun, kredensial, dan peran (`pembeli`, `penjual`, `admin`).
-* **`categories`:** Master kategori buku (berelasi *one-to-many* ke `books`).
-* **`books`:** Informasi buku (judul, penulis, kondisi, bahasa, harga, stok, foto sampul, relasi ke kategori dan penjual).
-* **`orders`:** Catatan transaksi pembelian (relasi ke pembeli, penjual, dan buku, jumlah, total harga, status pesanan).
-* **`book_requests`:** Daftar permintaan judul buku dari pengguna beserta statusnya (`open` / `fulfilled`).
+* **`users`:** Identitas akun, kredensial (`password` di-*hash*), nomor telepon, dan peran (`pembeli`, `penjual`, `admin`). Relasi: `hasMany` ke `books`, `bookRequests`, dan `orders`.
+* **`categories`:** Master kategori buku. Relasi: `hasMany` ke `books`.
+* **`books`:** Informasi buku (judul, penulis, kondisi, bahasa, harga, stok, foto sampul `image` yang bersifat *nullable*, deskripsi). Relasi: `belongsTo` ke `User` (`seller` via `user_id`), `belongsTo` ke `Category`, dan `hasMany` ke `Order`.
+* **`orders`:** Catatan transaksi pembelian (jumlah, total harga, alamat pengiriman, status pesanan). Relasi: `belongsTo` ke `User` (`buyer` via `user_id`) dan `belongsTo` ke `Book` (`book_id`). Data penjual diakses melalui relasi `book.seller`.
+* **`book_requests`:** Daftar permintaan judul buku dari pengguna beserta catatan dan status (`open` / `fulfilled`). Relasi: `belongsTo` ke `User`.
 
 ## 7. Alur Bisnis Utama
 
-1. **Penerbitan Listing:** Penjual mengunggah buku (baru atau bekas) beserta foto sampul dan stok awal; data tampil di katalog setelah tersimpan.
+1. **Penerbitan Listing:** Penjual mengunggah buku (baru atau bekas) beserta stok awal dan foto sampul (opsional; jika kosong akan menampilkan gambar *placeholder*).
 2. **Penemuan Buku:** Pengguna membuka katalog, menyaring berdasarkan kategori/bahasa atau kata kunci, lalu masuk ke halaman detail buku.
-3. **Pemesanan & Transaksi:** Pembeli memesan buku yang tersedia → penjual menyetujui pesanan (pembayaran dikonfirmasi manual) → pesanan selesai dan stok buku berkurang (`pending` → `confirmed` → `completed` / `cancelled`).
-4. **Permintaan Buku:** Jika judul belum tersedia, pembeli memasang *book request* agar dapat disediakan oleh penjual/komunitas.
+3. **Pemesanan & Transaksi:**
+   * Pembeli membuat pesanan dari halaman *checkout* → status awal `pending` (**stok belum dikurangi**).
+   * Penjual mengonfirmasi pembayaran manual → status berubah `pending` → `confirmed` (atau `cancelled`).
+   * Saat pesanan ditandai selesai (`confirmed` → `completed`), **stok buku dikurangi** sesuai jumlah pesanan.
+   * Pembeli hanya dapat membatalkan pesanan saat status masih `pending`.
+4. **Permintaan Buku:** Jika judul belum tersedia, pembeli memasang *book request*. Penjual dapat langsung menekan tombol pemenuhan yang membuka form tambah buku dengan judul dan penulis terisi otomatis. Pemilik *request* yang menandai statusnya menjadi `fulfilled`.
 
 ## 8. Struktur Direktori (Ringkas)
 
@@ -151,9 +160,8 @@ lembar-kedua/
 │       │   └── index.blade.php
 │       ├── request/
 │       │   └── index.blade.php
-│       ├── user/
-│       │   └── index.blade.php
-│       └── welcome.blade.php
+│       └── user/
+│           └── index.blade.php
 ├── routes/
 │   ├── console.php
 │   └── web.php
@@ -190,7 +198,7 @@ lembar-kedua/
    composer install
    ```
 
-2. **Siapkan file konfigurasi lingkungan (opsional / bila perlu)**
+2. **Siapkan file konfigurasi lingkungan**
 
    ```bash
    cp .env.example .env
@@ -204,10 +212,11 @@ lembar-kedua/
    * Buat database baru di MySQL (misalnya `lembar_kedua`).
    * Sesuaikan `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di file `.env`.
 
-4. **Jalankan migrasi tabel**
+4. **Jalankan migrasi tabel & seeder data awal**
 
    ```bash
    php artisan migrate
+   php artisan db:seed 
    ```
 
 5. **Hubungkan storage publik (opsional / bila perlu)**
@@ -216,7 +225,6 @@ lembar-kedua/
    php artisan storage:link
    ```
 
-   Jalankan hanya jika gambar sampul di `storage/app/public` belum tampil melalui URL publik.
 
 6. **Jalankan aplikasi**
 
